@@ -1,0 +1,2361 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#667eea">
+    <meta name="description" content="AI 기반 안심귀가 도우미">
+    <title>SafeRoute - 안심귀가 앱</title>
+    
+    <!-- PWA 설정 -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="SafeRoute">
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: #0a0e27;
+            min-height: 100vh;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+        }
+        
+        .phone-container {
+            width: 100vw;
+            height: 100vh;
+            background: #0a0e27;
+            border-radius: 0;
+            padding: 0;
+            box-shadow: none;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .screen {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(to bottom, #0a0e27 0%, #1a1f3a 100%);
+            border-radius: 0;
+            overflow: hidden;
+            position: relative;
+        }
+        
+        /* 화면 전환 */
+        .screen-content {
+            display: none;
+            width: 100%;
+            height: 100%;
+            flex-direction: column;
+        }
+        
+        .screen-content.active {
+            display: flex;
+        }
+        
+        /* 공통 헤더 */
+        .header {
+            background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+            padding: max(env(safe-area-inset-top), 40px) 24px 30px;
+        }
+        
+        .status-bar {
+            display: flex;
+            justify-content: space-between;
+            color: white;
+            font-size: 11px;
+            margin-bottom: 24px;
+        }
+        
+        .page-title {
+            font-size: 28px;
+            font-weight: 800;
+            color: white;
+            margin-bottom: 8px;
+        }
+        
+        .page-subtitle {
+            color: rgba(255,255,255,0.8);
+            font-size: 14px;
+        }
+        
+        /* 메인 콘텐츠 */
+        .main-content {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            overflow-x: hidden;
+            -webkit-overflow-scrolling: touch;
+            padding-bottom: 100px;
+        }
+        
+        .main-content::-webkit-scrollbar {
+            width: 4px;
+        }
+        
+        .main-content::-webkit-scrollbar-thumb {
+            background: rgba(255,255,255,0.2);
+            border-radius: 2px;
+        }
+        
+        /* 검색 섹션 */
+        .search-section {
+            padding: 0 20px;
+            margin-top: -15px;
+            margin-bottom: 15px;
+        }
+        
+        .location-card {
+            background: rgba(255,255,255,0.95);
+            border-radius: 20px;
+            padding: 20px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+        }
+        
+        .input-group {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 14px 16px;
+            background: #f5f5f7;
+            border-radius: 12px;
+            margin-bottom: 12px;
+        }
+        
+        .input-icon {
+            font-size: 20px;
+        }
+        
+        .input-field {
+            flex: 1;
+            border: none;
+            background: transparent;
+            font-size: 15px;
+            color: #1d1d1f;
+            font-weight: 500;
+        }
+        
+        .input-field:focus {
+            outline: none;
+        }
+        
+        /* 안전도 대시보드 */
+        .safety-dashboard {
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.12), rgba(5, 150, 105, 0.08));
+            border: 2px solid rgba(16, 185, 129, 0.25);
+            border-radius: 20px;
+            padding: 20px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        
+        .score-circle {
+            width: 120px;
+            height: 120px;
+            margin: 0 auto 16px;
+        }
+        
+        .circle-bg {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background: conic-gradient(#10b981 0deg 306deg, rgba(255,255,255,0.15) 306deg 360deg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .circle-inner {
+            width: 100px;
+            height: 100px;
+            background: #0a0e27;
+            border-radius: 50%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .score-number {
+            font-size: 40px;
+            font-weight: 800;
+            color: #10b981;
+        }
+        
+        .score-label {
+            font-size: 11px;
+            color: rgba(255,255,255,0.6);
+            font-weight: 600;
+        }
+        
+        .score-message {
+            font-size: 16px;
+            font-weight: 700;
+            color: white;
+        }
+        
+        /* 안전 요소 카드 */
+        .safety-factors {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .factor-card {
+            background: rgba(255,255,255,0.06);
+            border: 1px solid rgba(255,255,255,0.12);
+            border-radius: 14px;
+            padding: 12px;
+        }
+        
+        .factor-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+        
+        .factor-icon {
+            font-size: 20px;
+        }
+        
+        .factor-score {
+            font-size: 18px;
+            font-weight: 700;
+            color: white;
+        }
+        
+        .factor-name {
+            font-size: 11px;
+            color: rgba(255,255,255,0.6);
+            margin-bottom: 6px;
+            font-weight: 600;
+        }
+        
+        .progress-bar {
+            height: 6px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            border-radius: 3px;
+            background: linear-gradient(90deg, #10b981, #059669);
+        }
+        
+        /* 경로 카드 */
+        .section-header {
+            font-size: 16px;
+            font-weight: 700;
+            color: white;
+            margin-bottom: 16px;
+        }
+        
+        .route-card {
+            background: rgba(255,255,255,0.06);
+            border: 1.5px solid rgba(255,255,255,0.12);
+            border-radius: 18px;
+            padding: 18px;
+            margin-bottom: 12px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            width: 100%;
+        }
+        
+        .route-card.recommended {
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.15), rgba(5, 150, 105, 0.1));
+            border: 2px solid #10b981;
+        }
+        
+        .route-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+        
+        .route-name {
+            font-size: 15px;
+            font-weight: 700;
+            color: white;
+        }
+        
+        .badge {
+            background: #10b981;
+            color: white;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 700;
+        }
+        
+        .route-stats {
+            display: flex;
+            gap: 16px;
+            margin-bottom: 12px;
+        }
+        
+        .stat-item {
+            font-size: 13px;
+            color: rgba(255,255,255,0.7);
+            font-weight: 600;
+        }
+        
+        .route-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        
+        .tag {
+            background: rgba(255,255,255,0.1);
+            padding: 5px 10px;
+            border-radius: 10px;
+            font-size: 11px;
+            color: rgba(255,255,255,0.8);
+            font-weight: 600;
+        }
+        
+        /* 커뮤니티 */
+        .community-write-btn {
+            width: 100%;
+            background: linear-gradient(135deg, #4f46e5, #7c3aed);
+            border: none;
+            border-radius: 16px;
+            padding: 16px;
+            color: white;
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        
+        .write-container {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            background: linear-gradient(to bottom, #0a0e27 0%, #1a1f3a 100%);
+        }
+        
+        .write-header {
+            background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+            padding: max(env(safe-area-inset-top), 40px) 24px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        
+        .write-header-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .back-btn {
+            width: 32px;
+            height: 32px;
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            border-radius: 50%;
+            color: white;
+            font-size: 20px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .write-title {
+            font-size: 20px;
+            font-weight: 700;
+            color: white;
+        }
+        
+        .write-submit-btn {
+            background: white;
+            border: none;
+            border-radius: 12px;
+            padding: 8px 20px;
+            color: #4f46e5;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        
+        .write-content {
+            flex: 1;
+            padding: 24px;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+        
+        .write-label {
+            color: rgba(255, 255, 255, 0.8);
+            font-size: 13px;
+            font-weight: 600;
+            margin-bottom: 10px;
+            display: block;
+        }
+        
+        .category-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 20px;
+        }
+        
+        .category-btn {
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 12px;
+            padding: 12px;
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .category-btn.selected {
+            background: linear-gradient(135deg, #4f46e5, #7c3aed);
+            color: white;
+            border-color: transparent;
+        }
+        
+        .write-input {
+            width: 100%;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 12px;
+            padding: 14px 16px;
+            color: white;
+            font-size: 15px;
+            margin-bottom: 16px;
+        }
+        
+        .write-input::placeholder {
+            color: rgba(255, 255, 255, 0.4);
+        }
+        
+        .write-input:focus {
+            outline: none;
+            border-color: #4f46e5;
+        }
+        
+        .write-textarea {
+            width: 100%;
+            min-height: 200px;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 12px;
+            padding: 14px 16px;
+            color: white;
+            font-size: 15px;
+            resize: vertical;
+            font-family: inherit;
+        }
+        
+        .write-textarea::placeholder {
+            color: rgba(255, 255, 255, 0.4);
+        }
+        
+        .write-textarea:focus {
+            outline: none;
+            border-color: #4f46e5;
+        }
+        
+        .community-filters {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 20px;
+            overflow-x: auto;
+        }
+        
+        .filter-btn {
+            background: rgba(255,255,255,0.06);
+            border: 1px solid rgba(255,255,255,0.12);
+            border-radius: 20px;
+            padding: 8px 16px;
+            color: rgba(255,255,255,0.7);
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        
+        .filter-btn.active {
+            background: linear-gradient(135deg, #4f46e5, #7c3aed);
+            color: white;
+            border-color: transparent;
+        }
+        
+        .community-post {
+            background: rgba(255,255,255,0.06);
+            border: 1px solid rgba(255,255,255,0.12);
+            border-radius: 16px;
+            padding: 18px;
+            margin-bottom: 12px;
+            cursor: pointer;
+        }
+        
+        .post-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+        
+        .post-user {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .post-avatar {
+            width: 36px;
+            height: 36px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+        }
+        
+        .post-username {
+            font-size: 14px;
+            font-weight: 600;
+            color: white;
+        }
+        
+        .post-time {
+            font-size: 11px;
+            color: rgba(255,255,255,0.5);
+        }
+        
+        .post-category {
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 700;
+        }
+        
+        .post-category.safety {
+            background: rgba(16, 185, 129, 0.2);
+            color: #10b981;
+        }
+        
+        .post-category.danger {
+            background: rgba(251, 191, 36, 0.2);
+            color: #fbbf24;
+        }
+        
+        .post-title {
+            font-size: 15px;
+            font-weight: 700;
+            color: white;
+            margin-bottom: 8px;
+        }
+        
+        .post-content {
+            font-size: 13px;
+            color: rgba(255,255,255,0.7);
+            margin-bottom: 12px;
+        }
+        
+        .post-footer {
+            display: flex;
+            gap: 16px;
+            font-size: 12px;
+            color: rgba(255,255,255,0.6);
+        }
+        
+        /* 하단 네비게이션 */
+        .bottom-nav {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: calc(80px + env(safe-area-inset-bottom, 0px));
+            background: rgba(10, 14, 39, 0.98);
+            backdrop-filter: blur(20px);
+            border-top: 1px solid rgba(255,255,255,0.08);
+            display: flex;
+            justify-content: space-around;
+            align-items: flex-start;
+            padding: 8px 20px env(safe-area-inset-bottom, 8px);
+            z-index: 50;
+        }
+        
+        .nav-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 16px;
+            border-radius: 14px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        
+        .nav-item.active {
+            background: linear-gradient(135deg, rgba(79, 70, 229, 0.3), rgba(124, 58, 237, 0.3));
+        }
+        
+        .nav-icon {
+            font-size: 22px;
+        }
+        
+        .nav-text {
+            font-size: 11px;
+            font-weight: 700;
+            color: rgba(255,255,255,0.6);
+        }
+        
+        .nav-item.active .nav-text {
+            color: #a78bfa;
+        }
+        
+        .notif-badge {
+            position: absolute;
+            top: 4px;
+            right: 12px;
+            background: #ef4444;
+            color: white;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            font-size: 10px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        /* 스플래시 화면 */
+        .splash-container {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: center;
+            padding: 80px 40px 40px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        
+        .splash-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .splash-logo {
+            font-size: 80px;
+            margin-bottom: 30px;
+            animation: float 3s ease-in-out infinite;
+        }
+        
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-20px); }
+        }
+        
+        .splash-title {
+            font-size: 48px;
+            font-weight: 800;
+            color: white;
+            margin-bottom: 12px;
+        }
+        
+        .splash-subtitle {
+            font-size: 16px;
+            color: rgba(255, 255, 255, 0.9);
+            margin-bottom: 60px;
+        }
+        
+        .splash-loading {
+            width: 200px;
+        }
+        
+        .loading-bar {
+            width: 100%;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 2px;
+            overflow: hidden;
+            margin-bottom: 12px;
+        }
+        
+        .loading-fill {
+            width: 0%;
+            height: 100%;
+            background: white;
+            animation: loading 2s ease-out forwards;
+        }
+        
+        @keyframes loading {
+            0% { width: 0%; }
+            100% { width: 100%; }
+        }
+        
+        .loading-text {
+            font-size: 13px;
+            color: white;
+            text-align: center;
+        }
+        
+        .splash-footer {
+            text-align: center;
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 11px;
+        }
+        
+        /* 로그인 화면 */
+        .login-container {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            padding: 80px 32px 40px;
+            background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+        }
+        
+        .login-logo {
+            text-align: center;
+            margin-bottom: 50px;
+        }
+        
+        .login-logo-icon {
+            font-size: 60px;
+            margin-bottom: 16px;
+        }
+        
+        .login-logo-text {
+            font-size: 32px;
+            font-weight: 800;
+            color: white;
+            margin-bottom: 8px;
+        }
+        
+        .login-logo-subtitle {
+            font-size: 14px;
+            color: rgba(255, 255, 255, 0.8);
+        }
+        
+        .login-form {
+            flex: 1;
+        }
+        
+        .form-group {
+            margin-bottom: 16px;
+        }
+        
+        .form-label {
+            display: block;
+            color: white;
+            font-size: 13px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+        
+        .form-input {
+            width: 100%;
+            padding: 16px;
+            background: rgba(255, 255, 255, 0.15);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 12px;
+            color: white;
+            font-size: 15px;
+        }
+        
+        .form-input::placeholder {
+            color: rgba(255, 255, 255, 0.6);
+        }
+        
+        .form-input:focus {
+            outline: none;
+            background: rgba(255, 255, 255, 0.2);
+            border-color: white;
+        }
+        
+        .btn-primary {
+            width: 100%;
+            padding: 16px;
+            background: white;
+            border: none;
+            border-radius: 12px;
+            color: #4f46e5;
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+            margin-bottom: 12px;
+        }
+        
+        .btn-secondary {
+            width: 100%;
+            padding: 16px;
+            background: transparent;
+            border: 2px solid white;
+            border-radius: 12px;
+            color: white;
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        
+        /* 회원가입 화면 */
+        .signup-container {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+            overflow-y: auto;
+        }
+        
+        .signup-header {
+            padding: max(env(safe-area-inset-top), 40px) 32px 24px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+        
+        .signup-title {
+            font-size: 24px;
+            font-weight: 800;
+            color: white;
+        }
+        
+        .signup-content {
+            padding: 0 32px 40px;
+        }
+        
+        .terms-group {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 16px;
+        }
+        
+        .terms-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 0;
+            color: white;
+            font-size: 14px;
+        }
+        
+        .terms-item input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+        }
+        
+        .terms-link {
+            color: rgba(255, 255, 255, 0.9);
+            text-decoration: underline;
+            cursor: pointer;
+            margin-left: 4px;
+        }
+        
+        /* 약관 팝업 */
+        .terms-popup {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            padding: 20px;
+        }
+        
+        .terms-popup.show {
+            display: flex;
+        }
+        
+        .terms-popup-content {
+            background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+            border-radius: 20px;
+            padding: 24px;
+            max-width: 90%;
+            max-height: 80%;
+            overflow-y: auto;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+        }
+        
+        .terms-popup-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        
+        .terms-popup-title {
+            font-size: 20px;
+            font-weight: 700;
+            color: white;
+        }
+        
+        .terms-popup-close {
+            width: 32px;
+            height: 32px;
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            border-radius: 50%;
+            color: white;
+            font-size: 20px;
+            cursor: pointer;
+        }
+        
+        .terms-popup-body {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 16px;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        
+        .terms-popup-text {
+            color: white;
+            font-size: 14px;
+            line-height: 1.6;
+            white-space: pre-wrap;
+        }
+        
+        /* 길안내 화면 */
+        .nav-screen {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            background: linear-gradient(to bottom, #0a0e27 0%, #1a1f3a 100%);
+        }
+        
+        .nav-header {
+            background: linear-gradient(180deg, rgba(10, 14, 39, 0.95) 0%, rgba(10, 14, 39, 0.8) 100%);
+            padding: max(env(safe-area-inset-top), 40px) 24px 24px;
+        }
+        
+        .nav-exit-btn {
+            width: 32px;
+            height: 32px;
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            border-radius: 50%;
+            color: white;
+            font-size: 18px;
+            cursor: pointer;
+            margin-bottom: 20px;
+        }
+        
+        .nav-main-info {
+            text-align: center;
+            margin: 20px 0;
+        }
+        
+        .nav-distance {
+            font-size: 48px;
+            font-weight: 800;
+            color: #10b981;
+            margin-bottom: 8px;
+        }
+        
+        .nav-direction {
+            font-size: 14px;
+            color: rgba(255, 255, 255, 0.7);
+        }
+        
+        .nav-instruction {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 16px 20px;
+            border-radius: 16px;
+        }
+        
+        .nav-arrow {
+            font-size: 36px;
+            width: 48px;
+            height: 48px;
+            background: #10b981;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .nav-text {
+            font-size: 16px;
+            font-weight: 600;
+            color: white;
+        }
+        
+        .nav-map-area {
+            flex: 1;
+            background: #1a1f3a;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        
+        .nav-map-placeholder {
+            text-align: center;
+            color: rgba(255, 255, 255, 0.3);
+            font-size: 14px;
+            margin-bottom: 16px;
+        }
+        
+        .location-display {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 16px;
+            border-radius: 12px;
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.8);
+            max-width: 90%;
+        }
+        
+        .nav-bottom-panel {
+            background: rgba(10, 14, 39, 0.98);
+            padding: 20px 24px calc(80px + env(safe-area-inset-bottom, 0px));
+        }
+        
+        .nav-route-info {
+            display: flex;
+            justify-content: space-around;
+            background: rgba(255, 255, 255, 0.06);
+            padding: 16px;
+            border-radius: 16px;
+            margin-bottom: 20px;
+        }
+        
+        .nav-info-item {
+            text-align: center;
+        }
+        
+        .nav-info-value {
+            font-size: 20px;
+            font-weight: 700;
+            color: white;
+        }
+        
+        .nav-info-label {
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.6);
+        }
+        
+        .nav-actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+        
+        .nav-action-btn {
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 12px;
+            padding: 12px 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            color: white;
+        }
+        
+        .nav-action-icon {
+            font-size: 24px;
+        }
+        
+        .nav-action-text {
+            font-size: 11px;
+            font-weight: 600;
+        }
+        
+        .nav-end-btn {
+            width: 100%;
+            background: rgba(239, 68, 68, 0.2);
+            border: 1px solid rgba(239, 68, 68, 0.4);
+            border-radius: 12px;
+            padding: 14px;
+            color: #ef4444;
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        
+        /* 게시글 상세 화면 */
+        .post-detail-container {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            background: linear-gradient(to bottom, #0a0e27 0%, #1a1f3a 100%);
+        }
+        
+        .post-detail-content {
+            flex: 1;
+            padding: 24px;
+            overflow-y: auto;
+            padding-bottom: 100px;
+        }
+        
+        .post-detail-header {
+            background: rgba(255,255,255,0.06);
+            border: 1px solid rgba(255,255,255,0.12);
+            border-radius: 16px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .post-detail-title {
+            font-size: 20px;
+            font-weight: 700;
+            color: white;
+            margin-bottom: 12px;
+        }
+        
+        .post-detail-meta {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+        
+        .post-detail-body {
+            font-size: 15px;
+            color: rgba(255,255,255,0.8);
+            line-height: 1.6;
+        }
+        
+        .comments-section {
+            margin-top: 24px;
+        }
+        
+        .comments-header {
+            font-size: 16px;
+            font-weight: 700;
+            color: white;
+            margin-bottom: 16px;
+        }
+        
+        .comment-item {
+            background: rgba(255,255,255,0.06);
+            border: 1px solid rgba(255,255,255,0.12);
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 12px;
+        }
+        
+        .comment-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+        
+        .comment-user {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .comment-avatar {
+            width: 28px;
+            height: 28px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+        }
+        
+        .comment-username {
+            font-size: 13px;
+            font-weight: 600;
+            color: white;
+        }
+        
+        .comment-time {
+            font-size: 11px;
+            color: rgba(255,255,255,0.5);
+        }
+        
+        .comment-text {
+            font-size: 14px;
+            color: rgba(255,255,255,0.8);
+            line-height: 1.5;
+        }
+        
+        .comment-input-area {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            background: rgba(10, 14, 39, 0.98);
+            border-top: 1px solid rgba(255,255,255,0.08);
+            padding: 12px 20px calc(env(safe-area-inset-bottom, 0px) + 12px);
+            display: flex;
+            gap: 8px;
+            z-index: 100;
+        }
+        
+        .comment-input {
+            flex: 1;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 20px;
+            padding: 10px 16px;
+            color: white;
+            font-size: 14px;
+        }
+        
+        .comment-input::placeholder {
+            color: rgba(255, 255, 255, 0.4);
+        }
+        
+        .comment-input:focus {
+            outline: none;
+            border-color: #4f46e5;
+        }
+        
+        .comment-submit-btn {
+            background: linear-gradient(135deg, #4f46e5, #7c3aed);
+            border: none;
+            border-radius: 20px;
+            padding: 10px 20px;
+            color: white;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <div class="phone-container">
+        <div class="screen">
+            
+            <!-- 스플래시 화면 -->
+            <div class="screen-content active" id="splashScreen">
+                <div class="splash-container">
+                    <div class="splash-content">
+                        <div class="splash-logo">🛡️</div>
+                        <h1 class="splash-title">SafeRoute</h1>
+                        <p class="splash-subtitle">AI 기반 안심귀가 도우미</p>
+                        <div class="splash-loading">
+                            <div class="loading-bar">
+                                <div class="loading-fill"></div>
+                            </div>
+                            <p class="loading-text">안전한 경로를 준비하고 있습니다...</p>
+                        </div>
+                    </div>
+                    <div class="splash-footer">
+                        <p>Version 1.0.0</p>
+                        <p>© 2024 SafeRoute</p>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 로그인 화면 -->
+            <div class="screen-content" id="loginScreen">
+                <div class="login-container">
+                    <div class="login-logo">
+                        <div class="login-logo-icon">🛡️</div>
+                        <div class="login-logo-text">SafeRoute</div>
+                        <div class="login-logo-subtitle">AI 기반 안심귀가 도우미</div>
+                    </div>
+                    
+                    <div class="login-form">
+                        <div class="form-group">
+                            <label class="form-label">이메일</label>
+                            <input type="email" class="form-input" placeholder="이메일을 입력하세요" id="loginEmail">
+                        </div>
+                        
+                        <div class="form-group">
+                            <label class="form-label">비밀번호</label>
+                            <input type="password" class="form-input" placeholder="비밀번호를 입력하세요" id="loginPassword">
+                        </div>
+                        
+                        <button class="btn-primary" onclick="handleLogin()">로그인</button>
+                        <button class="btn-secondary" onclick="switchScreen('signupScreen')">회원가입</button>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 회원가입 화면 -->
+            <div class="screen-content" id="signupScreen">
+                <div class="signup-container">
+                    <div class="signup-header">
+                        <button class="back-btn" onclick="switchScreen('loginScreen')">←</button>
+                        <div class="signup-title">회원가입</div>
+                    </div>
+                    
+                    <div class="signup-content">
+                        <div class="form-group">
+                            <label class="form-label">이름</label>
+                            <input type="text" class="form-input" placeholder="이름을 입력하세요" id="signupName">
+                        </div>
+                        
+                        <div class="form-group">
+                            <label class="form-label">이메일</label>
+                            <input type="email" class="form-input" placeholder="example@email.com" id="signupEmail">
+                        </div>
+                        
+                        <div class="form-group">
+                            <label class="form-label">비밀번호</label>
+                            <input type="password" class="form-input" placeholder="8자 이상 입력하세요" id="signupPassword">
+                        </div>
+                        
+                        <div class="form-group">
+                            <label class="form-label">비밀번호 확인</label>
+                            <input type="password" class="form-input" placeholder="비밀번호를 다시 입력하세요" id="signupPasswordConfirm">
+                        </div>
+                        
+                        <div class="form-group">
+                            <label class="form-label">전화번호</label>
+                            <input type="tel" class="form-input" placeholder="010-0000-0000" id="signupPhone">
+                        </div>
+                        
+                        <div class="form-group" style="margin-top: 24px;">
+                            <label class="form-label">약관 동의</label>
+                            <div class="terms-group">
+                                <label class="terms-item">
+                                    <input type="checkbox" id="agreeAll" onchange="toggleAllTerms(this)">
+                                    <span style="font-weight: 700;">전체 동의</span>
+                                </label>
+                                <label class="terms-item">
+                                    <input type="checkbox" class="terms-checkbox">
+                                    <span>[필수] <span class="terms-link" onclick="showTerms('service')">이용약관</span> 동의</span>
+                                </label>
+                                <label class="terms-item">
+                                    <input type="checkbox" class="terms-checkbox">
+                                    <span>[필수] <span class="terms-link" onclick="showTerms('privacy')">개인정보 처리방침</span> 동의</span>
+                                </label>
+                            </div>
+                        </div>
+                        
+                        <button class="btn-primary" onclick="handleSignup()" style="margin-top: 24px;">가입하기</button>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 경로 화면 -->
+            <div class="screen-content" id="routeScreen">
+                <div class="header">
+                    <div class="status-bar">
+                        <span id="currentTime">11:58</span>
+                        <span>⚡️ 📶</span>
+                    </div>
+                    <div class="page-title">SafeRoute</div>
+                    <div class="page-subtitle">AI 기반 안심귀가 도우미</div>
+                </div>
+                
+                <div class="search-section">
+                    <div class="location-card">
+                        <div class="input-group">
+                            <span class="input-icon">📍</span>
+                            <input type="text" class="input-field" placeholder="출발지" value="현재 위치 확인 중...">
+                            <button onclick="getCurrentLocation()" style="background: #4f46e5; color: white; border: none; border-radius: 8px; padding: 8px 12px; font-size: 12px; font-weight: 700; cursor: pointer;">
+                                📍 내 위치
+                            </button>
+                        </div>
+                        <div class="input-group">
+                            <span class="input-icon">🎯</span>
+                            <input type="text" class="input-field" placeholder="도착지" value="홍대입구역">
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="main-content">
+                    <div class="safety-dashboard">
+                        <div class="score-circle">
+                            <div class="circle-bg">
+                                <div class="circle-inner">
+                                    <div class="score-number">85</div>
+                                    <div class="score-label">안전도</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="score-message">안전한 경로입니다! 👍</div>
+                    </div>
+                    
+                    <div class="safety-factors">
+                        <div class="factor-card">
+                            <div class="factor-header">
+                                <span class="factor-icon">🕐</span>
+                                <span class="factor-score">72</span>
+                            </div>
+                            <div class="factor-name">시간대</div>
+                            <div class="progress-bar">
+                                <div class="progress-fill" style="width: 72%;"></div>
+                            </div>
+                        </div>
+                        
+                        <div class="factor-card">
+                            <div class="factor-header">
+                                <span class="factor-icon">☀️</span>
+                                <span class="factor-score">90</span>
+                            </div>
+                            <div class="factor-name">날씨</div>
+                            <div class="progress-bar">
+                                <div class="progress-fill" style="width: 90%;"></div>
+                            </div>
+                        </div>
+                        
+                        <div class="factor-card">
+                            <div class="factor-header">
+                                <span class="factor-icon">👥</span>
+                                <span class="factor-score">85</span>
+                            </div>
+                            <div class="factor-name">유동인구</div>
+                            <div class="progress-bar">
+                                <div class="progress-fill" style="width: 85%;"></div>
+                            </div>
+                        </div>
+                        
+                        <div class="factor-card">
+                            <div class="factor-header">
+                                <span class="factor-icon">💡</span>
+                                <span class="factor-score">88</span>
+                            </div>
+                            <div class="factor-name">조명</div>
+                            <div class="progress-bar">
+                                <div class="progress-fill" style="width: 88%;"></div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="section-header">🗺️ 추천 경로</div>
+                    
+                    <div class="route-card recommended" onclick="startNavigation('메인 도로 경로', '10분', '800m', '85')">
+                        <div class="route-header">
+                            <div class="route-name">메인 도로 경로</div>
+                            <div class="badge">추천</div>
+                        </div>
+                        <div class="route-stats">
+                            <span class="stat-item">🚶‍♀️ 10분</span>
+                            <span class="stat-item">📏 800m</span>
+                            <span class="stat-item" style="color: #10b981;">🛡️ 85점</span>
+                        </div>
+                        <div class="route-tags">
+                            <span class="tag">💡 가로등 많음</span>
+                            <span class="tag">👥 유동인구 많음</span>
+                            <span class="tag">📹 CCTV 15대</span>
+                        </div>
+                    </div>
+                    
+                    <div class="route-card" onclick="startNavigation('공원길 경로', '12분', '900m', '78')">
+                        <div class="route-header">
+                            <div class="route-name">공원길 경로</div>
+                        </div>
+                        <div class="route-stats">
+                            <span class="stat-item">🚶‍♀️ 12분</span>
+                            <span class="stat-item">📏 900m</span>
+                            <span class="stat-item" style="color: #10b981;">🛡️ 78점</span>
+                        </div>
+                        <div class="route-tags">
+                            <span class="tag">🌳 쾌적한 환경</span>
+                            <span class="tag">💡 조명 양호</span>
+                        </div>
+                    </div>
+                    
+                    <div class="route-card" onclick="startNavigation('골목길 단축 경로', '7분', '550m', '52')">
+                        <div class="route-header">
+                            <div class="route-name">골목길 단축 경로</div>
+                        </div>
+                        <div class="route-stats">
+                            <span class="stat-item">🚶‍♀️ 7분</span>
+                            <span class="stat-item">📏 550m</span>
+                            <span class="stat-item" style="color: #fbbf24;">⚠️ 52점</span>
+                        </div>
+                        <div class="route-tags">
+                            <span class="tag">🌙 조명 적음</span>
+                            <span class="tag">⚡ 최단거리</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 커뮤니티 화면 -->
+            <div class="screen-content" id="communityScreen">
+                <div class="header">
+                    <div class="status-bar">
+                        <span id="commTime">11:58</span>
+                        <span>⚡️ 📶</span>
+                    </div>
+                    <div class="page-title">💬 커뮤니티</div>
+                    <div class="page-subtitle">안전 정보를 공유하세요</div>
+                </div>
+                
+                <div class="main-content">
+                    <button class="community-write-btn" onclick="switchScreen('writeScreen')">
+                        <span style="font-size: 20px;">✏️</span>
+                        <span>안전 정보 공유하기</span>
+                    </button>
+                    
+                    <div class="community-filters">
+                        <button class="filter-btn active">전체</button>
+                        <button class="filter-btn">안전정보</button>
+                        <button class="filter-btn">위험알림</button>
+                        <button class="filter-btn">동행구함</button>
+                    </div>
+                    
+                    <div class="section-header">📌 최근 게시글</div>
+                    
+                    <div class="community-post" onclick="showPostDetail('홍대입구역 2번 출구 가로등 새로 설치됨', '김OO', '10분 전', '어제까지만 해도 어두웠는데 오늘 지나가보니 가로등이 새로 생겼어요! 이제 더 안전하게 다닐 수 있을 것 같아요 👍', 'safety')">
+                        <div class="post-header">
+                            <div class="post-user">
+                                <div class="post-avatar">👤</div>
+                                <div>
+                                    <div class="post-username">김OO</div>
+                                    <div class="post-time">10분 전</div>
+                                </div>
+                            </div>
+                            <div class="post-category safety">안전정보</div>
+                        </div>
+                        <div class="post-title">홍대입구역 2번 출구 가로등 새로 설치됨</div>
+                        <div class="post-content">어제까지만 해도 어두웠는데 오늘 지나가보니 가로등이 새로 생겼어요!</div>
+                        <div class="post-footer">
+                            <span>❤️ 12</span>
+                            <span>💬 5</span>
+                            <span>👁️ 48</span>
+                        </div>
+                    </div>
+                    
+                    <div class="community-post" onclick="showPostDetail('신촌역 근처 공사 중 - 우회 추천', '이OO', '1시간 전', '신촌역 3번 출구 쪽 인도 공사 중이에요. 어둡고 좁아서 4번 출구로 돌아가는 게 더 안전할 것 같습니다. 공사는 이번 주말까지 계속된다고 하네요.', 'danger')">
+                        <div class="post-header">
+                            <div class="post-user">
+                                <div class="post-avatar">👩</div>
+                                <div>
+                                    <div class="post-username">이OO</div>
+                                    <div class="post-time">1시간 전</div>
+                                </div>
+                            </div>
+                            <div class="post-category danger">위험알림</div>
+                        </div>
+                        <div class="post-title">신촌역 근처 공사 중 - 우회 추천</div>
+                        <div class="post-content">신촌역 3번 출구 쪽 인도 공사 중이에요. 4번 출구로 돌아가는 게 더 안전합니다.</div>
+                        <div class="post-footer">
+                            <span>❤️ 23</span>
+                            <span>💬 8</span>
+                            <span>👁️ 156</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 글쓰기 화면 -->
+            <div class="screen-content" id="writeScreen">
+                <div class="write-container">
+                    <div class="write-header">
+                        <div class="write-header-left">
+                            <button class="back-btn" onclick="switchScreen('communityScreen')">←</button>
+                            <div class="write-title">글쓰기</div>
+                        </div>
+                        <button class="write-submit-btn" onclick="submitPost()">등록</button>
+                    </div>
+                    
+                    <div class="write-content">
+                        <label class="write-label">카테고리 선택</label>
+                        <div class="category-buttons">
+                            <button class="category-btn" onclick="selectCategory(this, 'safety')">안전정보</button>
+                            <button class="category-btn" onclick="selectCategory(this, 'danger')">위험알림</button>
+                            <button class="category-btn" onclick="selectCategory(this, 'buddy')">동행구함</button>
+                        </div>
+                        
+                        <label class="write-label">제목</label>
+                        <input type="text" class="write-input" placeholder="제목을 입력하세요" id="postTitle">
+                        
+                        <label class="write-label">내용</label>
+                        <textarea class="write-textarea" placeholder="안전 정보를 자세히 공유해주세요.&#10;&#10;• 정확한 위치를 알려주세요&#10;• 시간대를 명시해주세요&#10;• 구체적인 상황을 설명해주세요" id="postContent"></textarea>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 길안내 화면 -->
+            <div class="screen-content" id="navigationScreen">
+                <div class="nav-screen">
+                    <div class="nav-header">
+                        <button class="nav-exit-btn" onclick="exitNavigation()">✕</button>
+                        
+                        <div class="nav-main-info">
+                            <div class="nav-distance" id="navDistance">800m</div>
+                            <div class="nav-direction">다음 목표까지</div>
+                        </div>
+                        
+                        <div class="nav-instruction">
+                            <div class="nav-arrow">→</div>
+                            <div class="nav-text" id="navInstruction">직진 후 홍대입구역 방면</div>
+                        </div>
+                    </div>
+                    
+                    <div class="nav-map-area">
+                        <div class="nav-map-placeholder">🗺️<br>실시간 위치 추적 중</div>
+                        <div class="location-display" id="navLocationDisplay">
+                            위치 정보를 가져오는 중...
+                        </div>
+                        <button onclick="getCurrentLocation()" style="margin-top: 12px; background: #10b981; color: white; border: none; border-radius: 8px; padding: 10px 20px; font-size: 13px; font-weight: 700; cursor: pointer;">
+                            📍 위치 새로고침
+                        </button>
+                    </div>
+                    
+                    <div class="nav-bottom-panel">
+                        <div class="nav-route-info">
+                            <div class="nav-info-item">
+                                <div class="nav-info-value" id="navEta">10분</div>
+                                <div class="nav-info-label">도착 예정</div>
+                            </div>
+                            <div class="nav-info-item">
+                                <div class="nav-info-value" id="navRemainDistance">800m</div>
+                                <div class="nav-info-label">남은 거리</div>
+                            </div>
+                            <div class="nav-info-item">
+                                <div class="nav-info-value" id="navArrivalTime">--:--</div>
+                                <div class="nav-info-label">도착 시간</div>
+                            </div>
+                        </div>
+                        
+                        <div class="nav-actions">
+                            <button class="nav-action-btn" onclick="shareLocationReal()">
+                                <span class="nav-action-icon">📱</span>
+                                <span class="nav-action-text">위치공유</span>
+                            </button>
+                            <button class="nav-action-btn" onclick="callHelpWithLocation()">
+                                <span class="nav-action-icon">🆘</span>
+                                <span class="nav-action-text">긴급호출</span>
+                            </button>
+                            <button class="nav-action-btn" onclick="alert('🔄 경로 변경\n\n더 안전한 경로를 찾고 있습니다...')">
+                                <span class="nav-action-icon">🔄</span>
+                                <span class="nav-action-text">경로변경</span>
+                            </button>
+                        </div>
+                        
+                        <button class="nav-end-btn" onclick="exitNavigation()">
+                            안내 종료
+                        </button>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 게시글 상세 화면 -->
+            <div class="screen-content" id="postDetailScreen">
+                <div class="post-detail-container">
+                    <div class="write-header">
+                        <div class="write-header-left">
+                            <button class="back-btn" onclick="switchScreen('communityScreen')">←</button>
+                            <div class="write-title">게시글</div>
+                        </div>
+                    </div>
+                    
+                    <div class="post-detail-content">
+                        <div class="post-detail-header">
+                            <div class="post-detail-meta">
+                                <div class="post-avatar">👤</div>
+                                <div>
+                                    <div class="post-username" id="detailUsername">작성자</div>
+                                    <div class="post-time" id="detailTime">시간</div>
+                                </div>
+                                <div class="post-category safety" id="detailCategory">카테고리</div>
+                            </div>
+                            <div class="post-detail-title" id="detailTitle">제목</div>
+                            <div class="post-detail-body" id="detailBody">내용</div>
+                        </div>
+                        
+                        <div class="comments-section">
+                            <div class="comments-header">💬 댓글 <span id="commentCount">5</span>개</div>
+                            
+                            <div class="comment-item">
+                                <div class="comment-header">
+                                    <div class="comment-user">
+                                        <div class="comment-avatar">👤</div>
+                                        <div class="comment-username">박OO</div>
+                                    </div>
+                                    <div class="comment-time">5분 전</div>
+                                </div>
+                                <div class="comment-text">정말 유용한 정보네요! 감사합니다 👍</div>
+                            </div>
+                            
+                            <div class="comment-item">
+                                <div class="comment-header">
+                                    <div class="comment-user">
+                                        <div class="comment-avatar">👩</div>
+                                        <div class="comment-username">최OO</div>
+                                    </div>
+                                    <div class="comment-time">8분 전</div>
+                                </div>
+                                <div class="comment-text">오늘 저녁에 확인해봐야겠어요!</div>
+                            </div>
+                            
+                            <div id="newCommentsContainer"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="comment-input-area">
+                        <input type="text" class="comment-input" placeholder="댓글을 입력하세요" id="commentInput">
+                        <button class="comment-submit-btn" onclick="submitComment()">등록</button>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 알림 화면 -->
+            <div class="screen-content" id="notificationScreen">
+                <div class="header">
+                    <div class="status-bar">
+                        <span>11:58</span>
+                        <span>⚡️ 📶</span>
+                    </div>
+                    <div class="page-title">🔔 알림센터</div>
+                    <div class="page-subtitle">최근 알림 3개</div>
+                </div>
+                
+                <div class="main-content">
+                    <div class="community-post">
+                        <div class="post-title">⚠️ 위험 구간 감지</div>
+                        <div class="post-content">500m 전방에 조명이 부족한 구간이 있습니다.</div>
+                        <div class="post-time" style="margin-top: 8px; font-size: 11px; color: rgba(255,255,255,0.5);">5분 전</div>
+                    </div>
+                    
+                    <div class="community-post">
+                        <div class="post-title">✅ 안전 도착 완료</div>
+                        <div class="post-content">무사히 목적지에 도착했습니다.</div>
+                        <div class="post-time" style="margin-top: 8px; font-size: 11px; color: rgba(255,255,255,0.5);">1시간 전</div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 내정보 화면 -->
+            <div class="screen-content" id="profileScreen">
+                <div class="header">
+                    <div class="status-bar">
+                        <span>11:58</span>
+                        <span>⚡️ 📶</span>
+                    </div>
+                    <div class="page-title">👤 내정보</div>
+                    <div class="page-subtitle">계정 및 설정</div>
+                </div>
+                
+                <div class="main-content">
+                    <div style="text-align: center; margin-bottom: 32px;">
+                        <div style="width: 100px; height: 100px; border-radius: 50%; background: linear-gradient(135deg, #667eea, #764ba2); display: flex; align-items: center; justify-content: center; font-size: 48px; margin: 0 auto 16px;">👤</div>
+                        <div style="font-size: 24px; font-weight: 700; color: white; margin-bottom: 4px;">홍길동</div>
+                        <div style="font-size: 14px; color: rgba(255,255,255,0.6);">hong@example.com</div>
+                    </div>
+                    
+                    <div class="community-post" onclick="alert('비상 연락처')">
+                        <div style="display: flex; align-items: center; gap: 12px;">
+                            <span style="font-size: 20px;">👥</span>
+                            <span style="flex: 1; font-size: 15px; color: white; font-weight: 500;">비상 연락처</span>
+                            <span style="color: rgba(255,255,255,0.4);">›</span>
+                        </div>
+                    </div>
+                    
+                    <div class="community-post" onclick="alert('알림 설정')">
+                        <div style="display: flex; align-items: center; gap: 12px;">
+                            <span style="font-size: 20px;">🔔</span>
+                            <span style="flex: 1; font-size: 15px; color: white; font-weight: 500;">알림 설정</span>
+                            <span style="color: rgba(255,255,255,0.4);">›</span>
+                        </div>
+                    </div>
+                    
+                    <div class="community-post" onclick="alert('로그아웃')">
+                        <div style="display: flex; align-items: center; gap: 12px;">
+                            <span style="font-size: 20px; color: #ef4444;">🚪</span>
+                            <span style="flex: 1; font-size: 15px; color: #ef4444; font-weight: 500;">로그아웃</span>
+                            <span style="color: rgba(255,255,255,0.4);">›</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 약관 팝업 -->
+            <div class="terms-popup" id="termsPopup">
+                <div class="terms-popup-content">
+                    <div class="terms-popup-header">
+                        <div class="terms-popup-title" id="termsPopupTitle">약관</div>
+                        <button class="terms-popup-close" onclick="closeTermsPopup()">✕</button>
+                    </div>
+                    <div class="terms-popup-body">
+                        <div class="terms-popup-text" id="termsPopupText"></div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 하단 네비게이션 -->
+            <div class="bottom-nav">
+                <div class="nav-item active" onclick="switchScreen('routeScreen', this)">
+                    <div class="nav-icon">🗺️</div>
+                    <div class="nav-text">경로</div>
+                </div>
+                <div class="nav-item" onclick="switchScreen('communityScreen', this)">
+                    <div class="nav-icon">💬</div>
+                    <div class="nav-text">커뮤니티</div>
+                </div>
+                <div class="nav-item" onclick="switchScreen('notificationScreen', this)">
+                    <div class="nav-icon" style="position: relative;">
+                        🔔
+                        <span class="notif-badge">3</span>
+                    </div>
+                    <div class="nav-text">알림</div>
+                </div>
+                <div class="nav-item" onclick="switchScreen('profileScreen', this)">
+                    <div class="nav-icon">👤</div>
+                    <div class="nav-text">내정보</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ========== 전역 변수 ==========
+        let userLocation = null;
+        let watchId = null;
+        let isTracking = false;
+        let currentPostData = {};
+        
+        // ========== 길안내 관련 함수 ==========
+        
+        // 길안내 시작
+        function startNavigation(routeName, time, distance, safety) {
+            // 위치 추적 시작
+            startLocationTracking();
+            
+            // 길안내 정보 설정
+            document.getElementById('navDistance').textContent = distance;
+            document.getElementById('navEta').textContent = time;
+            document.getElementById('navRemainDistance').textContent = distance;
+            document.getElementById('navInstruction').textContent = `${routeName} 안내 중`;
+            
+            // 도착 시간 계산
+            const now = new Date();
+            const minutes = parseInt(time);
+            now.setMinutes(now.getMinutes() + minutes);
+            const arrivalTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+            document.getElementById('navArrivalTime').textContent = arrivalTime;
+            
+            if (userLocation) {
+                alert(`🚀 ${routeName} 길안내 시작!\n\n현재 위치에서 출발합니다.`);
+                updateNavigationDisplay();
+            } else {
+                alert(`🚀 ${routeName} 길안내 시작!\n\n위치를 확인하는 중입니다...`);
+                getCurrentLocation();
+            }
+            
+            switchScreen('navigationScreen');
+        }
+        
+        // 길안내 종료
+        function exitNavigation() {
+            if (confirm('길안내를 종료하시겠습니까?')) {
+                stopLocationTracking();
+                switchScreen('routeScreen');
+                document.querySelector('[onclick*="routeScreen"]').classList.add('active');
+            }
+        }
+        
+        // 실시간 위치 추적 시작
+        function startLocationTracking() {
+            if (!navigator.geolocation) {
+                return;
+            }
+
+            if (isTracking) {
+                return;
+            }
+
+            watchId = navigator.geolocation.watchPosition(
+                (position) => {
+                    userLocation = {
+                        lat: position.coords.latitude,
+                        lng: position.coords.longitude,
+                        accuracy: position.coords.accuracy,
+                        speed: position.coords.speed,
+                        heading: position.coords.heading,
+                        timestamp: position.timestamp
+                    };
+                    
+                    updateNavigationDisplay();
+                },
+                (error) => {
+                    // 에러는 조용히 처리 (계속 추적 시도)
+                },
+                {
+                    enableHighAccuracy: true,
+                    timeout: 5000,
+                    maximumAge: 0
+                }
+            );
+
+            isTracking = true;
+        }
+
+        // 위치 추적 중지
+        function stopLocationTracking() {
+            if (watchId !== null) {
+                navigator.geolocation.clearWatch(watchId);
+                watchId = null;
+                isTracking = false;
+            }
+        }
+
+        // 길안내 정보 업데이트
+        function updateNavigationDisplay() {
+            if (!userLocation) return;
+
+            const locationDisplay = document.getElementById('navLocationDisplay');
+            if (locationDisplay) {
+                const timestamp = new Date(userLocation.timestamp).toLocaleTimeString('ko-KR');
+                locationDisplay.innerHTML = `
+                    <div style="margin-bottom: 8px;">
+                        <strong>📍 현재 위치</strong>
+                    </div>
+                    <div>위도: ${userLocation.lat.toFixed(6)}</div>
+                    <div>경도: ${userLocation.lng.toFixed(6)}</div>
+                    <div>정확도: ${userLocation.accuracy.toFixed(0)}m</div>
+                    ${userLocation.speed && userLocation.speed > 0 ? 
+                        `<div>속도: ${(userLocation.speed * 3.6).toFixed(1)} km/h</div>` : ''}
+                    <div style="margin-top: 8px; font-size: 11px; opacity: 0.7;">
+                        마지막 업데이트: ${timestamp}
+                    </div>
+                `;
+            }
+        }
+        
+        // 위치 공유 기능
+        function shareLocationReal() {
+            if (!userLocation) {
+                alert('⚠️ 먼저 위치를 확인해주세요.');
+                getCurrentLocation();
+                return;
+            }
+
+            const shareUrl = `https://www.google.com/maps?q=${userLocation.lat},${userLocation.lng}`;
+            
+            if (navigator.share) {
+                navigator.share({
+                    title: 'SafeRoute - 내 현재 위치',
+                    text: `제 현재 위치입니다:\n위도: ${userLocation.lat.toFixed(6)}\n경도: ${userLocation.lng.toFixed(6)}`,
+                    url: shareUrl
+                }).catch((error) => {
+                    console.log('공유 취소:', error);
+                });
+            } else {
+                if (navigator.clipboard) {
+                    navigator.clipboard.writeText(shareUrl).then(() => {
+                        alert(`📋 위치 링크가 복사되었습니다!\n\n${shareUrl}\n\n가족에게 보내주세요.`);
+                    });
+                } else {
+                    alert(`📱 위치 공유\n\n${shareUrl}\n\n위 링크를 복사해서 가족에게 보내세요.`);
+                }
+            }
+        }
+
+        // 위치 기반 긴급 호출
+        function callHelpWithLocation() {
+            if (!userLocation) {
+                getCurrentLocation();
+                setTimeout(() => {
+                    if (userLocation) {
+                        sendEmergencyAlert();
+                    }
+                }, 2000);
+            } else {
+                sendEmergencyAlert();
+            }
+        }
+
+        function sendEmergencyAlert() {
+            const locationInfo = userLocation 
+                ? `\n\n📍 현재 위치:\n위도: ${userLocation.lat.toFixed(6)}\n경도: ${userLocation.lng.toFixed(6)}\n정확도: ${userLocation.accuracy.toFixed(0)}m\n\n🗺️ 지도: https://www.google.com/maps?q=${userLocation.lat},${userLocation.lng}`
+                : '\n\n⚠️ 위치 정보를 가져오는 중...';
+
+            if (confirm(`🆘 긴급 호출\n\n긴급 상황입니까?${locationInfo}\n\n가족과 보안실에 알림을 보냅니다.`)) {
+                alert('✅ 긴급 알림이 전송되었습니다!\n\n현재 위치와 함께 도움 요청을 보냈어요.');
+            }
+        }
+        
+        // ========== 게시글 관련 함수 ==========
+        
+        // 게시글 상세 보기
+        function showPostDetail(title, username, time, body, category) {
+            currentPostData = { title, username, time, body, category };
+            
+            document.getElementById('detailTitle').textContent = title;
+            document.getElementById('detailUsername').textContent = username;
+            document.getElementById('detailTime').textContent = time;
+            document.getElementById('detailBody').textContent = body;
+            
+            const categoryEl = document.getElementById('detailCategory');
+            categoryEl.textContent = category === 'safety' ? '안전정보' : '위험알림';
+            categoryEl.className = `post-category ${category}`;
+            
+            switchScreen('postDetailScreen');
+        }
+        
+        // 댓글 등록
+        function submitComment() {
+            const input = document.getElementById('commentInput');
+            const commentText = input.value.trim();
+            
+            if (!commentText) {
+                alert('댓글 내용을 입력해주세요.');
+                return;
+            }
+            
+            // 새 댓글 추가
+            const container = document.getElementById('newCommentsContainer');
+            const commentHTML = `
+                <div class="comment-item">
+                    <div class="comment-header">
+                        <div class="comment-user">
+                            <div class="comment-avatar">👤</div>
+                            <div class="comment-username">나</div>
+                        </div>
+                        <div class="comment-time">방금 전</div>
+                    </div>
+                    <div class="comment-text">${commentText}</div>
+                </div>
+            `;
+            
+            container.innerHTML = commentHTML + container.innerHTML;
+            
+            // 댓글 수 증가
+            const countEl = document.getElementById('commentCount');
+            countEl.textContent = parseInt(countEl.textContent) + 1;
+            
+            // 입력창 초기화
+            input.value = '';
+            
+            alert('✅ 댓글이 등록되었습니다!');
+        }
+        
+        // ========== 위치 기능 ==========
+        setTimeout(() => {
+            document.getElementById('splashScreen').classList.remove('active');
+            document.getElementById('loginScreen').classList.add('active');
+        }, 2500);
+        
+        // 로그인 처리
+        function handleLogin() {
+            const email = document.getElementById('loginEmail').value;
+            const password = document.getElementById('loginPassword').value;
+            
+            if (!email || !password) {
+                alert('이메일과 비밀번호를 입력해주세요.');
+                return;
+            }
+            
+            alert('✅ 로그인 성공!\n\n환영합니다!');
+            switchScreen('routeScreen');
+            document.querySelector('[onclick*="routeScreen"]').classList.add('active');
+        }
+        
+        // 회원가입 처리
+        function handleSignup() {
+            const name = document.getElementById('signupName').value;
+            const email = document.getElementById('signupEmail').value;
+            const password = document.getElementById('signupPassword').value;
+            const passwordConfirm = document.getElementById('signupPasswordConfirm').value;
+            const phone = document.getElementById('signupPhone').value;
+            
+            if (!name || !email || !password || !passwordConfirm || !phone) {
+                alert('모든 필수 항목을 입력해주세요.');
+                return;
+            }
+            
+            if (password !== passwordConfirm) {
+                alert('비밀번호가 일치하지 않습니다.');
+                return;
+            }
+            
+            const requiredTerms = Array.from(document.querySelectorAll('.terms-checkbox')).slice(0, 2);
+            const allChecked = requiredTerms.every(checkbox => checkbox.checked);
+            
+            if (!allChecked) {
+                alert('필수 약관에 동의해주세요.');
+                return;
+            }
+            
+            alert('🎉 회원가입 완료!\n\n로그인 화면으로 이동합니다.');
+            switchScreen('loginScreen');
+        }
+        
+        // 전체 약관 동의
+        function toggleAllTerms(checkbox) {
+            const allCheckboxes = document.querySelectorAll('.terms-checkbox');
+            allCheckboxes.forEach(cb => {
+                cb.checked = checkbox.checked;
+            });
+        }
+        
+        // 약관 보기
+        function showTerms(type) {
+            const popup = document.getElementById('termsPopup');
+            const title = document.getElementById('termsPopupTitle');
+            const text = document.getElementById('termsPopupText');
+            
+            if (type === 'service') {
+                title.textContent = '이용약관';
+                text.textContent = `SafeRoute 이용약관
+
+제1조 (목적)
+본 약관은 SafeRoute(이하 "회사")가 제공하는 안심귀가 서비스(이하 "서비스")의 이용과 관련하여 회사와 이용자 간의 권리, 의무 및 책임사항을 규정함을 목적으로 합니다.
+
+제2조 (서비스의 내용)
+1. 회사는 AI 기반 안전 경로 추천 서비스를 제공합니다.
+2. 실시간 위치 추적 및 안전 정보를 제공합니다.
+3. 커뮤니티를 통한 안전 정보 공유 서비스를 제공합니다.
+
+제3조 (이용자의 의무)
+1. 이용자는 정확한 정보를 입력해야 합니다.
+2. 타인의 개인정보를 도용해서는 안 됩니다.
+3. 서비스를 불법적인 목적으로 이용해서는 안 됩니다.
+
+제4조 (서비스의 중단)
+1. 회사는 시스템 정기점검, 증설 및 교체를 위해 서비스를 일시 중단할 수 있습니다.
+2. 천재지변 등 불가항력적인 사유가 있는 경우 서비스를 제한할 수 있습니다.
+
+제5조 (책임의 제한)
+1. 회사는 이용자의 귀책사유로 인한 서비스 이용 장애에 대해 책임을 지지 않습니다.
+2. 회사는 제공하는 정보의 정확성에 대해 최선을 다하나, 이용자의 안전을 완전히 보장하지는 않습니다.
+
+제6조 (분쟁의 해결)
+본 약관과 관련된 분쟁은 대한민국 법률을 준거법으로 합니다.
+
+시행일: 2024년 1월 1일`;
+            } else if (type === 'privacy') {
+                title.textContent = '개인정보 처리방침';
+                text.textContent = `SafeRoute 개인정보 처리방침
+
+1. 수집하는 개인정보의 항목
+- 필수항목: 이름, 이메일, 전화번호
+- 선택항목: 위치정보
+
+2. 개인정보의 수집 및 이용목적
+- 회원 관리 및 본인 확인
+- 안전 경로 추천 서비스 제공
+- 긴급 상황 시 연락 및 위치 확인
+- 서비스 개선 및 통계 분석
+
+3. 개인정보의 보유 및 이용기간
+- 회원 탈퇴 시까지 보유
+- 관계 법령에 따라 일정 기간 보관 필요 시 해당 기간 동안 보관
+
+4. 개인정보의 제3자 제공
+- 원칙적으로 이용자의 개인정보를 제3자에게 제공하지 않습니다.
+- 단, 긴급 상황 시 경찰 등 관계기관에 제공할 수 있습니다.
+
+5. 개인정보의 파기
+- 회원 탈퇴 요청 시 지체없이 파기합니다.
+- 보유기간이 경과한 경우 즉시 파기합니다.
+
+6. 이용자의 권리
+- 언제든지 개인정보 열람, 정정, 삭제를 요청할 수 있습니다.
+- 개인정보 처리 정지를 요구할 수 있습니다.
+
+7. 위치정보의 처리
+- 위치정보는 서비스 제공 목적으로만 사용됩니다.
+- 실시간 위치 추적은 이용자의 명시적 동의 후 실행됩니다.
+- 위치정보는 서비스 이용 종료 즉시 파기됩니다.
+
+8. 개인정보 보호책임자
+- 이메일: privacy@saferoute.com
+- 전화: 02-1234-5678
+
+9. 개인정보 처리방침 변경
+본 방침은 법령 또는 서비스 변경사항에 따라 변경될 수 있으며, 변경 시 공지사항을 통해 알려드립니다.
+
+시행일: 2024년 1월 1일`;
+            }
+            
+            popup.classList.add('show');
+        }
+        
+        // 약관 팝업 닫기
+        function closeTermsPopup() {
+            document.getElementById('termsPopup').classList.remove('show');
+        }
+        
+        // ========== 위치 기능 ==========
+        
+        // 위치 권한 요청 및 현재 위치 가져오기
+        function getCurrentLocation() {
+            if (!navigator.geolocation) {
+                alert('❌ 이 브라우저는 위치 서비스를 지원하지 않습니다.');
+                return;
+            }
+
+            navigator.geolocation.getCurrentPosition(
+                (position) => {
+                    userLocation = {
+                        lat: position.coords.latitude,
+                        lng: position.coords.longitude,
+                        accuracy: position.coords.accuracy,
+                        timestamp: position.timestamp
+                    };
+                    
+                    const startInput = document.querySelector('.input-field[placeholder="출발지"]');
+                    if (startInput) {
+                        startInput.value = `현재 위치 (${userLocation.lat.toFixed(4)}, ${userLocation.lng.toFixed(4)})`;
+                    }
+                    
+                    alert(`✅ 위치 확인 완료!\n\n위도: ${userLocation.lat.toFixed(6)}\n경도: ${userLocation.lng.toFixed(6)}\n정확도: ${userLocation.accuracy.toFixed(0)}m`);
+                    
+                    // 길안내 화면에서도 업데이트
+                    updateNavigationDisplay();
+                },
+                (error) => {
+                    let errorMsg = '';
+                    switch(error.code) {
+                        case error.PERMISSION_DENIED:
+                            errorMsg = '위치 권한이 거부되었습니다.\n설정에서 위치 권한을 허용해주세요.';
+                            break;
+                        case error.POSITION_UNAVAILABLE:
+                            errorMsg = '위치 정보를 사용할 수 없습니다.';
+                            break;
+                        case error.TIMEOUT:
+                            errorMsg = '위치 정보 요청 시간이 초과되었습니다.';
+                            break;
+                        default:
+                            errorMsg = '알 수 없는 오류가 발생했습니다.';
+                    }
+                    alert('❌ 위치 확인 실패\n\n' + errorMsg);
+                },
+                {
+                    enableHighAccuracy: true,
+                    timeout: 10000,
+                    maximumAge: 0
+                }
+            );
+        }
+        
+        // ========== 화면 전환 및 기타 함수 ==========
+        
+        // 스플래시 화면 -> 로그인 화면으로 전환
+
+        // 시간 업데이트
+        function updateTime() {
+            const now = new Date();
+            const hours = String(now.getHours()).padStart(2, '0');
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            const timeStr = `${hours}:${minutes}`;
+            
+            const timeElements = document.querySelectorAll('#currentTime, #commTime');
+            timeElements.forEach(el => {
+                if (el) el.textContent = timeStr;
+            });
+        }
+        updateTime();
+        setInterval(updateTime, 60000);
+
+        // 화면 전환 함수
+        function switchScreen(screenId, element) {
+            // 모든 화면 숨기기
+            document.querySelectorAll('.screen-content').forEach(screen => {
+                screen.classList.remove('active');
+            });
+            
+            // 선택된 화면 보이기
+            document.getElementById(screenId).classList.add('active');
+            
+            // 네비게이션 활성화 상태 변경 (글쓰기 화면은 네비게이션 변경 안함)
+            if (screenId !== 'writeScreen') {
+                document.querySelectorAll('.nav-item').forEach(item => {
+                    item.classList.remove('active');
+                });
+                if (element) {
+                    element.classList.add('active');
+                }
+            }
+        }
+
+        // 카테고리 선택
+        let selectedCategory = '';
+        function selectCategory(button, category) {
+            document.querySelectorAll('.category-btn').forEach(btn => {
+                btn.classList.remove('selected');
+            });
+            button.classList.add('selected');
+            selectedCategory = category;
+        }
+
+        // 게시글 등록
+        function submitPost() {
+            const title = document.getElementById('postTitle').value;
+            const content = document.getElementById('postContent').value;
+            
+            if (!selectedCategory) {
+                alert('카테고리를 선택해주세요.');
+                return;
+            }
+            
+            if (!title || !content) {
+                alert('제목과 내용을 입력해주세요.');
+                return;
+            }
+            
+            alert('✅ 게시글이 등록되었습니다!');
+            
+            // 입력 초기화
+            document.getElementById('postTitle').value = '';
+            document.getElementById('postContent').value = '';
+            document.querySelectorAll('.category-btn').forEach(btn => {
+                btn.classList.remove('selected');
+            });
+            selectedCategory = '';
+            
+            // 커뮤니티 화면으로 돌아가기
+            switchScreen('communityScreen');
+            document.querySelector('[onclick*="communityScreen"]').classList.add('active');
+        }
+
+        // 앱 시작 시 위치 권한 요청
+        setTimeout(() => {
+            if (document.getElementById('routeScreen').classList.contains('active')) {
+                const shouldGetLocation = confirm('📍 SafeRoute\n\n더 정확한 경로 안내를 위해\n위치 권한이 필요합니다.\n\n지금 허용하시겠습니까?');
+                
+                if (shouldGetLocation) {
+                    getCurrentLocation();
+                }
+            }
+        }, 3500); // 로그인 후 실행
+
+        // 필터 버튼 클릭 이벤트
+        document.addEventListener('DOMContentLoaded', function() {
+            const filterBtns = document.querySelectorAll('.filter-btn');
+            filterBtns.forEach(btn => {
+                btn.addEventListener('click', function() {
+                    filterBtns.forEach(b => b.classList.remove('active'));
+                    this.classList.add('active');
+                });
+            });
+        });
+    </script>
+</body>
+</html>
